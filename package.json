@@ -1,6 +1,6 @@
 {
   "name": "@striderlabs/mcp-riteaid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for Rite Aid pharmacy services - search products, manage prescriptions, find stores, schedule vaccines",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

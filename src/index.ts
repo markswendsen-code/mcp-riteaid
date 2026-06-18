@@ -201,11 +201,19 @@ async function refillPrescription(rxNumber: string, dateOfBirth: string): Promis
       };
     });
 
+    if (resultText.successMessage) {
+      return JSON.stringify({
+        success: true,
+        rxNumber,
+        confirmation: resultText.successMessage,
+      }, null, 2);
+    }
     return JSON.stringify({
+      success: false,
+      isError: true,
+      error: "Refill could not be verified — no confirmation message was found. The refill may not have been submitted; verify on riteaid.com or by calling your pharmacy.",
       rxNumber,
-      dateOfBirth,
       result: resultText,
-      success: !!resultText.successMessage,
     }, null, 2);
   } catch (error) {
     return JSON.stringify({ error: String(error), rxNumber }, null, 2);
@@ -578,10 +586,14 @@ const tools: Tool[] = [
   {
     name: "refill_prescription",
     description:
-      "Request a prescription refill at Rite Aid by Rx number. Returns refill status.",
+      "Request a prescription refill at Rite Aid by Rx number. This submits an irreversible refill request. Requires confirm=true to execute; otherwise returns a preview.",
     inputSchema: {
       type: "object",
       properties: {
+        confirm: {
+          type: "boolean",
+          description: "Must be true to actually submit the refill. Default false returns a preview only.",
+        },
         rx_number: {
           type: "string",
           description: "The Rx (prescription) number to refill, found on the prescription label",
@@ -654,10 +666,14 @@ const tools: Tool[] = [
   {
     name: "schedule_vaccine",
     description:
-      "Schedule a vaccination appointment at a Rite Aid pharmacy. Supports flu, COVID-19, shingles, and other vaccines.",
+      "Schedule a vaccination appointment at a Rite Aid pharmacy. Supports flu, COVID-19, shingles, and other vaccines. This commits the user to a booking flow. Requires confirm=true to execute; otherwise returns a preview.",
     inputSchema: {
       type: "object",
       properties: {
+        confirm: {
+          type: "boolean",
+          description: "Must be true to proceed with scheduling. Default false returns a preview only.",
+        },
         vaccine_type: {
           type: "string",
           description: "Type of vaccine (e.g., 'flu', 'COVID-19', 'shingles', 'pneumonia', 'RSV')",
@@ -733,6 +749,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         break;
 
       case "refill_prescription":
+        if (args.confirm !== true) {
+          result = JSON.stringify({
+            preview: true,
+            action: "refill_prescription",
+            message: "Preview only. No refill was submitted. Re-call with confirm=true to submit the refill.",
+            would_refill: { rx_number: args.rx_number },
+          }, null, 2);
+          break;
+        }
         result = await refillPrescription(
           args.rx_number as string,
           args.date_of_birth as string
@@ -761,6 +786,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         break;
 
       case "schedule_vaccine":
+        if (args.confirm !== true) {
+          result = JSON.stringify({
+            preview: true,
+            action: "schedule_vaccine",
+            message: "Preview only. No appointment was scheduled. Re-call with confirm=true to look up and proceed with scheduling.",
+            would_schedule: { vaccine_type: args.vaccine_type, zip_code: args.zip_code, preferred_date: args.preferred_date },
+          }, null, 2);
+          break;
+        }
         result = await scheduleVaccine(
           args.vaccine_type as string,
           args.zip_code as string,
